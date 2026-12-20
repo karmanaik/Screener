@@ -1,21 +1,21 @@
 # Independent Fundamental Screener
 
-This directory preserves the Fundamental Screener supplied for integration. Its scoring and data pipeline are independent of the technical screener in `src/`.
+The fundamental screener is kept in the compressed Python payload under `payload/` and expanded by `runner.py`. Its calculation methodology and outputs remain separate from the technical screener.
 
 ## Run
-
-The GitHub Actions workflow runs this screen once per weekday at 16:00 Asia/Kolkata and on manual dispatch:
 
 ```bash
 python fundamental/runner.py screener --min-mcap-cr 5000 --workers 6 --output-dir docs/fundamental/data
 ```
 
-The minimum market-cap threshold remains **₹5,000 crore**. The screener obtains an NSE equity universe from Yahoo Finance's market-cap-filtered Equity Screener queries, then fetches fundamentals and scores each member. Every symbol returned by the query is retained as a company record, including records with incomplete or unavailable quote/fundamental data. Missing values remain `null`; no market-cap or financial metric is fabricated.
+The minimum market-cap threshold remains **₹5,000 crore**. The primary universe is obtained from Yahoo Finance's NSE India equity queries filtered by market capitalisation. The previous fallback that switched to the full NSE list merely because fewer than 300 symbols were returned has been removed. A failed or empty Yahoo query now stops the run rather than publishing a misleading partial scan.
 
-Each record contains `data_status`, `data_issues`, and `analysis_complete`. Metadata distinguishes query-universe size, retained records, fully analysed records, incomplete records, missing records, and query-result coverage. This coverage is measured against Yahoo's query result only; it is **not an independent reconciliation against the official NSE equity list**. A run must not be described as fully NSE-wide until that reconciliation is completed.
+Every symbol returned by the market-cap query is retained as a company record, including when detailed quote or fundamental data is incomplete. Missing values are `null`, never fabricated. Market-cap disagreements between the universe query and the company detail quote are marked `review_required`. Query pagination stops with an error if its safety ceiling is reached before the query is demonstrably finished.
 
-The source methodology does not specify a pass/fail cutoff for any strategy. Strategy scores are rankings, not proof that a company qualifies; `screening_qualified` is left `null` rather than treating every evaluated company as a pass.
+Each company record carries `data_status`, `score_status`, `pillar_coverage`, `pillar_coverage_pct`, `data_issues`, and `analysis_complete`. A numeric score is labelled provisional when one or more of the six existing scoring pillars has no observable input. Provisional and unscored records remain in the full company database but do not enter ranking-oriented summaries, movers, or sector aggregates.
 
-The existing compressed implementation remains in `payload/` and is expanded by `runner.py`. The static application is deployed at `/fundamental/`. The complete company database includes incomplete records; ranking-oriented views and sector aggregates use fully analysed records only.
+The JSON metadata reports query-universe size, records retained, missing records, coverage against the Yahoo query result, complete pillar analyses, provisional/unscored records, and market-cap conflicts requiring review. This is **not an independent reconciliation against the official NSE equity list**; the run must not be described as complete NSE-wide coverage until that separate reconciliation is performed.
 
-No technical indicators or technical priority scores are mixed into the fundamental ranking, and the technical and fundamental workspaces do not share output datasets.
+The original methodology does not specify a pass/fail threshold for any strategy. Strategy scores are rankings, not proof that a company qualifies; `screening_qualified` therefore remains `null` instead of treating every analysed company as a pass.
+
+The fundamental dashboard shows the full company database by default, labels partial/unscored rows, and exports their data-quality status. The technical and fundamental screeners remain separate.
