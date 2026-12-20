@@ -98,7 +98,7 @@ const KEY={score:(s,k)=>sc(s,k),mcap:s=>s.market_cap_cr,pe:s=>s.metrics?.pe>0?-s
 function filter(){
  const q=$('q').value.toLowerCase().trim(),k=$('fStrat').value,se=$('fSector').value,ca=$('fCat').value,mn=+$('fMin').value,cl=$('fClean').checked,pu=$('fPull').checked,wo=$('fWatch').checked,so=$('fSort').value,w=watch();
  cur=S.filter(s=>(!q||(s.symbol+' '+s.name+' '+(s.industry||'')).toLowerCase().includes(q))&&(!se||s.sector===se)&&(!ca||s.category===ca)&&((mn<=0)||(s.analysis_complete!==false&&sc(s,k)>=mn))&&(!cl||!s.red_flag_count)&&(!pu||s.is_quality_pullback)&&(!wo||w.has(s.symbol)));
- const f=KEY[so];cur.sort((a,b)=>((a.analysis_complete===false)!==(b.analysis_complete===false)?(a.analysis_complete===false?1:-1):((f(b,k)??-Infinity)-(f(a,k)??-Infinity))||a.symbol.localeCompare(b.symbol))}
+ const f=KEY[so];cur.sort((a,b)=>((a.analysis_complete===false)!==(b.analysis_complete===false)?(a.analysis_complete===false?1:-1):((f(b,k)??-Infinity)-(f(a,k)??-Infinity))||a.symbol.localeCompare(b.symbol)))}
 function render(){
  filter();const k=$('fStrat').value,w=watch(),p=cur.slice(0,limit),td=(l,c,h)=>`<td data-l="${l}"${c?` class="${c}"`:''}>${h}</td>`;
  $('cnt').textContent=`${cur.length} of ${S.length}`;$('shown').textContent=`Showing ${p.length} of ${cur.length}`;$('more').style.display=cur.length>limit?'':'none';
