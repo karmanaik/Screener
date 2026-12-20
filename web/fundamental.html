@@ -9,7 +9,7 @@
 <div id="err" class="card" style="display:none;border-color:var(--bad)"></div>
 
 <section class="view on" id="v-home">
-<div class="kpis"><div class="card kpi"><div class="l">Qualifying stocks</div><div class="v" id="k1">—</div></div><div class="card kpi"><div class="l">Clean forensics</div><div class="v" id="k2">—</div></div><div class="card kpi"><div class="l">NIFTY 50 · 1Y</div><div class="v" id="k3">—</div></div><div class="card kpi"><div class="l">Quality on sale</div><div class="v" id="k4">—</div></div></div>
+<div class="kpis"><div class="card kpi"><div class="l">Universe companies</div><div class="v" id="k1">—</div></div><div class="card kpi"><div class="l">Clean analysed</div><div class="v" id="k2">—</div></div><div class="card kpi"><div class="l">NIFTY 50 · 1Y</div><div class="v" id="k3">—</div></div><div class="card kpi"><div class="l">Quality on sale</div><div class="v" id="k4">—</div></div></div>
 <div id="homeP"><div class="pane" data-t="Top picks"><div class="card"><div class="row" id="stratBtns" style="margin-top:0"></div><div class="list" id="top"></div></div></div>
 <div class="pane" data-t="Movers"><div class="card"><div class="mut small" id="cmp" style="margin-bottom:8px"></div><div class="list" id="mv"></div></div></div>
 <div class="pane" data-t="New red flags"><div class="card"><div class="list" id="rf"></div></div></div></div>
@@ -59,21 +59,21 @@ const STRATS={composite:'Core composite',compounders:'Compounders',deep_value:'D
 let D={},S=[],cur=[],limit=50,sel=null,homeStrat='composite';
 const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2200)};
 const watch=()=>new Set(LS.get(WK,[]));
-const sc=(s,k)=>s.scores?.[k]??0, tone=v=>v>=75?'ok':v>=55?'warn':'bad';
+const sc=(s,k)=>s.scores?.[k]??(s.analysis_complete===false?null:0), tone=v=>v==null?'':v>=75?'ok':v>=55?'warn':'bad';
 function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo(0,0);history.replaceState(null,'','#'+v)}
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
 async function load(){
  try{const r=await fetch('data/screener_results.json?t='+Date.now());if(!r.ok)throw new Error('data/screener_results.json not found ('+r.status+')');D=await r.json();if(!Array.isArray(D.stocks)||!D.stocks.length)throw new Error('The data file has no stocks.')}
  catch(e){const el=$('err');el.style.display='block';el.textContent=e.message;$('meta').textContent='No data';return}
  S=D.stocks;const m=D.meta||{},b=D.benchmark||{};
- $('meta').textContent=`${m.universe||''} · updated ${m.generated_at_ist||'—'} · ${m.data_source||''}`;
+ $('meta').textContent=`${m.universe||''} · ${m.records_retained??S.length} records · ${m.analysed_stocks??'—'} analysed · updated ${m.generated_at_ist||'—'} · ${m.data_source||''}`;
  $('k1').textContent=S.length;$('k2').textContent=S.filter(s=>!s.red_flag_count).length;$('k3').innerHTML=ret(b.ret_1y_pct);$('k4').textContent=S.filter(s=>s.is_quality_pullback&&!s.red_flag_count).length;
  const sectors=[...new Set(S.map(s=>s.sector).filter(Boolean))].sort(),cats=[...new Set(S.map(s=>s.category).filter(Boolean))].sort();
  $('fSector').innerHTML='<option value="">All sectors</option>'+sectors.map(x=>`<option>${esc(x)}</option>`).join('');$('fCat').innerHTML='<option value="">All profiles</option>'+cats.map(x=>`<option>${esc(x)}</option>`).join('');
  $('stratBtns').innerHTML=Object.entries(STRATS).map(([k,v])=>`<button class="btn ${k===homeStrat?'pri':''}" data-hs="${k}">${v}</button>`).join('');
  home();secs();render();wl();const h=location.hash.slice(1);if(['home','screen','sectors','watch'].includes(h))show(h)}
 function home(){
- const t=S.filter(s=>!s.red_flag_count).sort((a,b)=>sc(b,homeStrat)-sc(a,homeStrat)).slice(0,15);
+ const t=S.filter(s=>s.analysis_complete!==false&&!s.red_flag_count).sort((a,b)=>sc(b,homeStrat)-sc(a,homeStrat)).slice(0,15);
  $('top').innerHTML=t.map(s=>`<button class="item" data-open="${esc(s.symbol)}"><span><span class="n">${esc(s.symbol)}</span><br><span class="mut small">${esc(s.sector||'')} · P/E ${fmt(s.metrics?.pe,1)} · ROE ${fmt(s.metrics?.roe_pct,1,'%')}</span></span><span class="badge ${tone(sc(s,homeStrat))}">${fmt(sc(s,homeStrat),1)}</span></button>`).join('');
  const mv=D.movers||{};$('cmp').textContent=mv.compared_to_date?'vs '+mv.compared_to_date:'';
  const up=(mv.new_hot_picks||[]).map(x=>[x.symbol,'New top-15 · score '+fmt(x.score,1),'New']).concat((mv.biggest_upgrades||[]).map(x=>[x.symbol,'Score '+fmt(x.score,1),'+'+fmt(x.delta,1)]),(mv.biggest_downgrades||[]).map(x=>[x.symbol,'Score '+fmt(x.score,1),fmt(x.delta,1)]));
@@ -84,13 +84,13 @@ const med=a=>{a=a.filter(x=>x!=null&&Number.isFinite(x)).sort((x,y)=>x-y);return
 const SM={score:['Avg score',x=>x.score,1],r1:['1M %',x=>x.r1,1],r3:['3M %',x=>x.r3,1],r12:['1Y %',x=>x.r12,1],clean:['Clean %',x=>x.clean,0],roe:['Median ROE %',x=>x.roe,1]};
 function secs(){
  const g={};S.forEach(s=>{if(s.sector)(g[s.sector]=g[s.sector]||[]).push(s)});
- const d=Object.entries(g).map(([k,a])=>({s:k,n:a.length,score:avg(a.map(s=>sc(s,'composite'))),pe:med(a.map(s=>s.metrics?.pe>0?s.metrics.pe:null)),roe:med(a.map(s=>s.metrics?.roe_pct)),r1:avg(a.map(s=>s.performance?.ret_1m_pct)),r3:avg(a.map(s=>s.performance?.ret_3m_pct)),r12:avg(a.map(s=>s.performance?.ret_1y_pct)),clean:100*a.filter(s=>!s.red_flag_count).length/a.length}));
+ const d=Object.entries(g).map(([k,a])=>{const done=a.filter(s=>s.analysis_complete!==false);return {s:k,n:a.length,analysed:done.length,score:avg(done.map(s=>sc(s,'composite'))),pe:med(done.map(s=>s.metrics?.pe>0?s.metrics.pe:null)),roe:med(done.map(s=>s.metrics?.roe_pct)),r1:avg(done.map(s=>s.performance?.ret_1m_pct)),r3:avg(done.map(s=>s.performance?.ret_3m_pct)),r12:avg(done.map(s=>s.performance?.ret_1y_pct)),clean:done.length?100*done.filter(s=>!s.red_flag_count).length/done.length:null}});
  if(!$('hmM').options.length)$('hmM').innerHTML=Object.entries(SM).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
  const m=SM[$('hmM').value||'score'],v=d.map(m[1]).filter(x=>x!=null),lo=Math.min(...v),hi=Math.max(...v);
  const col=x=>{if(x==null)return '#444';const t=hi===lo?0:2*(x-lo)/(hi-lo)-1;return t>=0?`rgba(45,127,85,${.35+.6*t})`:`rgba(180,71,63,${.35+.6*-t})`};
  const o=[...d].sort((a,b)=>(m[1](b)??-1e9)-(m[1](a)??-1e9));
- $('hmap').innerHTML=o.map(x=>`<button class="tile" data-sec="${esc(x.s)}" style="background:${col(m[1](x))}"><b>${esc(x.s)}</b><span>${fmt(m[1](x),m[2])}</span><small>${x.n} stocks</small></button>`).join('')||'<div class="empty">No data</div>';
- $('secRows').innerHTML=o.map(x=>`<tr class="sec" data-sec="${esc(x.s)}"><td class="l nm" data-l="Sector"><b>${esc(x.s)}</b></td><td data-l="Stocks">${x.n}</td><td data-l="Avg score">${fmt(x.score)}</td><td data-l="Median P/E">${fmt(x.pe)}</td><td data-l="Median ROE">${fmt(x.roe)}</td><td data-l="1M">${ret(x.r1)}</td><td data-l="3M">${ret(x.r3)}</td><td data-l="1Y">${ret(x.r12)}</td><td data-l="Clean">${fmt(x.clean,0)}</td></tr>`).join('');
+ $('hmap').innerHTML=o.map(x=>`<button class="tile" data-sec="${esc(x.s)}" style="background:${col(m[1](x))}"><b>${esc(x.s)}</b><span>${fmt(m[1](x),m[2])}</span><small>${x.n} companies · ${x.analysed} analysed</small></button>`).join('')||'<div class="empty">No data</div>';
+ $('secRows').innerHTML=o.map(x=>`<tr class="sec" data-sec="${esc(x.s)}"><td class="l nm" data-l="Sector"><b>${esc(x.s)}</b></td><td data-l="Stocks">${x.n} (${x.analysed} analysed)</td><td data-l="Avg score">${fmt(x.score)}</td><td data-l="Median P/E">${fmt(x.pe)}</td><td data-l="Median ROE">${fmt(x.roe)}</td><td data-l="1M">${ret(x.r1)}</td><td data-l="3M">${ret(x.r3)}</td><td data-l="1Y">${ret(x.r12)}</td><td data-l="Clean">${fmt(x.clean,0)}</td></tr>`).join('');
 }
 $('hmM').addEventListener('change',secs);
 document.addEventListener('click',e=>{const t=e.target.closest('[data-sec]');if(!t)return;$('fSector').value=t.dataset.sec;$('fMin').value='0';limit=50;render();show('screen')});
@@ -105,13 +105,13 @@ function render(){
  $('rows').innerHTML=p.length?p.map(s=>{const m=s.metrics||{},pf=s.performance||{};return `<tr data-s="${esc(s.symbol)}">`
   +td('','st l',`<button class="star" data-star="${esc(s.symbol)}" aria-label="Toggle watchlist">${w.has(s.symbol)?'★':'☆'}</button>`)
   +td('Symbol','nm l',`<b>${esc(s.symbol)}</b><div class="mut small">${esc(s.name)} · ${esc(s.category||'')}</div>`)
-  +td('Score','',`<span class="badge ${tone(sc(s,k))}">${fmt(sc(s,k))}</span>`)+td('Price','',fmt(s.price,2))+td('Mcap ₹Cr','',fmt(s.market_cap_cr,0))
+  +td('Score','',s.analysis_complete===false?'<span class="badge">Not scored</span>':`<span class="badge ${tone(sc(s,k))}">${fmt(sc(s,k))}</span>`)+td('Price','',fmt(s.price,2))+td('Mcap ₹Cr','',fmt(s.market_cap_cr,0))
   +td('P/E','hm',fmt(m.pe))+td('ROE %','hm',fmt(m.roe_pct))+td('Rev gr %','hm',fmt(m.rev_growth_pct))+td('1Y','hm',ret(pf.ret_1y_pct))+td('Alpha 1Y','hm',ret(pf.alpha_1y_pct))+td('From high','hm',fmt(s.pct_from_52w_high,1,'%'))
   +td('Flags','',s.red_flag_count?`<span class="badge bad">${s.red_flag_count}</span>`:'<span class="badge ok">Clean</span>')+'</tr>'}).join(''):'<tr><td colspan="12" class="empty">No stocks match these filters.</td></tr>'}
 ['fStrat','fSector','fCat','fMin','fSort','fClean','fPull','fWatch'].forEach(i=>$(i).addEventListener('change',()=>{limit=50;render()}));
 let t;$('q').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{limit=50;render()},150)});
 $('more').addEventListener('click',()=>{limit+=50;render()});
-$('reset').addEventListener('click',()=>{$('q').value='';['fSector','fCat'].forEach(i=>$(i).value='');$('fMin').value='0';$('fStrat').value='composite';$('fSort').value='score';$('fClean').checked=true;$('fPull').checked=false;$('fWatch').checked=false;limit=50;render()});
+$('reset').addEventListener('click',()=>{$('q').value='';['fSector','fCat'].forEach(i=>$(i).value='');$('fMin').value='0';$('fStrat').value='composite';$('fSort').value='score';$('fClean').checked=false;$('fPull').checked=false;$('fWatch').checked=false;limit=50;render()});
 if(matchMedia('(max-width:759px)').matches)$('fd').open=false;
 $('rows').addEventListener('click',e=>{const s=e.target.closest('[data-star]');if(s){e.stopPropagation();toggle(s.dataset.star);return}const tr=e.target.closest('tr[data-s]');if(tr)open(tr.dataset.s)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b){e.preventDefault();open(b.dataset.open)}});
@@ -136,8 +136,8 @@ $('saveNote').addEventListener('click',()=>{const P=LS.get(PK,{}),N=LS.get(NK,{}
 function close(){$('sheet').classList.remove('on');document.body.style.overflow=''}
 $('dClose').addEventListener('click',close);$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});$('dStar').addEventListener('click',()=>toggle(sel));
 const cv=v=>{let x=v==null?'':String(v);if(/^\s*[=+\-@]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"'};
-$('dl').addEventListener('click',()=>{if(!cur.length){toast('No rows');return}const k=$('fStrat').value,h=['Symbol','Name','Sector','Profile','Price','MCap_Cr','Score','PE','ROE','RevGrowth','Ret1Y','Alpha1Y','DCFUpside','RedFlags'],L=[h.join(',')];
- cur.forEach(s=>{const m=s.metrics||{},p=s.performance||{};L.push([s.symbol,s.name,s.sector,s.category,s.price,s.market_cap_cr,sc(s,k),m.pe,m.roe_pct,m.rev_growth_pct,p.ret_1y_pct,p.alpha_1y_pct,m.dcf_upside_pct,(s.red_flags||[]).join('; ')].map(cv).join(','))});
+$('dl').addEventListener('click',()=>{if(!cur.length){toast('No rows');return}const k=$('fStrat').value,h=['Symbol','Name','Sector','Profile','Price','MCap_Cr','Score','PE','ROE','RevGrowth','Ret1Y','Alpha1Y','DCFUpside','RedFlags','DataStatus','AnalysisComplete','DataIssues'],L=[h.join(',')];
+ cur.forEach(s=>{const m=s.metrics||{},p=s.performance||{};L.push([s.symbol,s.name,s.sector,s.category,s.price,s.market_cap_cr,sc(s,k),m.pe,m.roe_pct,m.rev_growth_pct,p.ret_1y_pct,p.alpha_1y_pct,m.dcf_upside_pct,(s.red_flags||[]).join('; '),s.data_status,s.analysis_complete,(s.data_issues||[]).join('; ')].map(cv).join(','))});
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.join('\n')],{type:'text/csv;charset=utf-8'}));a.download='fundamental_screen_'+k+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 Panes($('homeP'));
 load();
