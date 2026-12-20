@@ -63,6 +63,75 @@ def build_peers(tech_rows: dict, stocks: dict, index: dict) -> None:
     print("peer dataset:", len(rows), "stocks")
 
 
+def _merge_sector_metadata(tech_rows: dict[str, dict], stocks: dict[str, dict]) -> int:
+    """Fill missing technical sector/industry fields from matching fundamental records."""
+    def key(symbol: str) -> str:
+        return str(symbol or "").strip().upper().removesuffix(".NS")
+
+    lookup = {key(sym): row for sym, row in stocks.items()}
+    merged = 0
+    for symbol, technical in tech_rows.items():
+        fundamental = lookup.get(key(symbol))
+        if not fundamental:
+            continue
+        changed = False
+        for field in ("sector", "industry"):
+            current = technical.get(field)
+            incoming = fundamental.get(field)
+            if incoming and str(incoming).strip() and (
+                not current or str(current).strip().lower() in ("unclassified", "unknown", "n/a")
+            ):
+                technical[field] = incoming
+                changed = True
+        if changed:
+            merged += 1
+    return merged
+
+
+def _refresh_technical_sector_outputs(tech: Path, tech_rows: dict[str, dict]) -> None:
+    """Keep technical JSON, per-stock records and sector aggregates in sync."""
+    for symbol, row in tech_rows.items():
+        path = tech / "stock" / (safe(symbol) + ".json")
+        if path.exists():
+            path.write_text(json.dumps(row, separators=(",", ":")), encoding="utf-8")
+
+    latest_path = tech / "latest.json"
+    if not latest_path.exists():
+        return
+    payload = json.loads(latest_path.read_text(encoding="utf-8"))
+    for collection in ("ranked", "highlighted"):
+        for row in payload.get(collection, []):
+            source = tech_rows.get(str(row.get("symbol", "")).removesuffix(".NS"))
+            if source:
+                for field in ("sector", "industry"):
+                    if source.get(field) and (
+                        not row.get(field) or str(row.get(field)).strip().lower() in ("unclassified", "unknown", "n/a")
+                    ):
+                        row[field] = source[field]
+    groups: dict[str, list[dict]] = {}
+    for row in payload.get("ranked", []):
+        sector = row.get("sector") or "Unclassified"
+        if str(sector).strip().lower() in ("unclassified", "unknown", "n/a"):
+            continue
+        groups.setdefault(sector, []).append(row)
+    payload["sectors"] = [{
+        "sector": sector,
+        "stocks": len(members),
+        "average_score": round(sum(float(x.get("score") or 0) for x in members) / len(members), 2),
+        "above_ema50": sum(1 for x in members if float(x.get("close") or 0) > float(x.get("ema50") or 0)),
+        "breakouts": sum(1 for x in members if x.get("setup") == "Breakout"),
+        "pullbacks": sum(1 for x in members if x.get("setup") == "Trend pullback"),
+        "strong_rs": sum(1 for x in members if float(x.get("relative_strength_ratio_63") or 0) > 1),
+    } for sector, members in groups.items()]
+    payload["sectors"].sort(key=lambda x: (x["average_score"], x["strong_rs"], x["stocks"]), reverse=True)
+    payload.setdefault("metadata", {})["sector_metadata_source"] = "Fundamental screener; symbol-matched fallback"
+    payload["metadata"]["technical_sector_classified"] = sum(
+        1 for row in payload.get("ranked", [])
+        if row.get("sector") and str(row["sector"]).strip().lower() not in ("unclassified", "unknown", "n/a")
+    )
+    latest_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def build_stock_data(tech: Path, fund: Path) -> None:
     """Per-symbol fundamental files + the NSE-wide search index (assets/symbols.json)."""
     index: dict[str, list] = {}
@@ -89,6 +158,10 @@ def build_stock_data(tech: Path, fund: Path) -> None:
             s.pop("monthly_prices", None)
             stocks[s["symbol"]] = s
     (fund / "stock").mkdir(parents=True, exist_ok=True)
+    merged = _merge_sector_metadata(tech_rows, stocks)
+    if merged:
+        print("technical sector metadata merged:", merged, "stocks")
+        _refresh_technical_sector_outputs(tech, tech_rows)
     for sym, s in stocks.items():
         (fund / "stock" / f"{safe(sym)}.json").write_text(json.dumps(s, separators=(",", ":")), encoding="utf-8")
         e = index.setdefault(sym, [sym, s.get("name") or "", s.get("sector") or "", 0, 0])
