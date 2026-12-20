@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eceff1">
+<title>India Technical Screener</title><link rel="stylesheet" href="assets/ui.css"><script src="../assets/common.js"></script></head><body>
+<div class="shell">
+<main>
+<header class="top"><div><h1>Technical</h1><div class="sub small" id="meta">Loading…</div></div><div style="display:flex;gap:8px"><button class="btn" id="dlAll">Full CSV</button></div></header>
+<div id="gs"></div>
+<nav class="tabs" id="tabs"><button data-v="home" class="on">Overview</button><button data-v="screen">Screener</button><button data-v="sectors">Sectors</button><button data-v="watch">Watchlist</button></nav>
+<div id="err" class="card" style="display:none;border-color:var(--bad)"></div>
+
+<section class="view on" id="v-home">
+<div class="kpis"><div class="card kpi"><div class="l">Universe</div><div class="v" id="k1">—</div></div><div class="card kpi"><div class="l">Screened</div><div class="v" id="k2">—</div></div><div class="card kpi"><div class="l">Priority</div><div class="v" id="k3">—</div></div><div class="card kpi"><div class="l">Data failures</div><div class="v" id="k4">—</div></div></div>
+<div id="homeP"><div class="pane" data-t="Priority top 15"><div class="card"><div class="list" id="top"></div></div></div><div class="pane" data-t="Changes"><div class="card"><div class="list" id="chg"></div></div></div></div>
+</section>
+
+<section class="view" id="v-screen">
+<div class="card"><details class="fd" id="fd" open><summary><span>Filters</span><span class="mut small" id="cnt"></span></summary>
+<div class="filters">
+<input class="wide field" id="q" type="search" placeholder="Search ticker or company" autocomplete="off">
+<select id="fSetup"><option value="">All setups</option><option>Breakout</option><option>Trend pullback</option><option>Momentum continuation</option><option>Watch</option></select>
+<select id="fBand"><option value="">All priority bands</option><option>Priority</option><option>Qualified watch</option><option>Not shortlisted</option></select>
+<select id="fScore"><option value="0">Any score</option><option value="5">Score ≥ 5</option><option value="7" selected>Score ≥ 7</option><option value="8">Score ≥ 8</option></select>
+<select id="fLiq"><option value="0">Any liquidity</option><option value="100000000">≥ ₹10 Cr/day</option><option value="250000000">≥ ₹25 Cr/day</option><option value="500000000">≥ ₹50 Cr/day</option><option value="1000000000">≥ ₹100 Cr/day</option></select>
+<select id="fExt"><option value="">Any extension</option><option value="ns">Hide &gt;10% above EMA20</option><option value="near">Within ±5% of EMA20</option></select>
+<select id="fSector"><option value="">All sectors</option></select>
+<select id="fSort"><option value="priority_score">Sort: Priority score</option><option value="score">Sort: Book score</option><option value="relative_strength_ratio_63">Sort: Relative strength</option><option value="volume_ratio_20">Sort: Volume ratio</option><option value="market_cap_crore">Sort: Market cap</option><option value="rsi14">Sort: RSI</option></select>
+<label class="chk wide"><input type="checkbox" id="fWatch"> Watchlist only</label>
+<button class="btn" id="reset">Reset</button><button class="btn" id="dlFil">Download filtered CSV</button>
+</div></details></div>
+<div style="height:10px"></div>
+<table class="tbl" id="tbl"><thead><tr><th class="l"></th><th class="l">Symbol</th><th>Priority</th><th>Band</th><th>Setup</th><th>Book</th><th>Close</th><th class="hm">Mcap ₹Cr</th><th class="hm">RSI</th><th class="hm">ADX</th><th class="hm">Vol ×</th><th class="hm">Traded ₹Cr</th><th class="hm">RS 63d</th><th class="hm">EMA20 dist</th></tr></thead><tbody id="rows"></tbody></table>
+<div class="more"><button class="btn" id="more">Show more</button><span class="mut small" id="shown"></span></div>
+</section>
+
+<section class="view" id="v-sectors"><div class="card"><div class="row" style="margin-top:0"><h2 style="margin:0">Sector heatmap</h2><select id="hmM"></select></div><div class="hmap" id="hmap"></div></div><div style="height:10px"></div><table class="tbl"><thead><tr><th class="l">Sector</th><th>Stocks</th><th>Avg score</th><th>% above EMA50</th><th>% strong RS</th><th>Priority</th><th>Setups</th></tr></thead><tbody id="secRows"></tbody></table></section>
+
+<section class="view" id="v-watch">
+<div class="card"><h2>My alerts</h2><div class="list" id="alerts"></div></div>
+<div style="height:12px"></div><div class="card"><h2>Watchlist</h2><div class="list" id="wl"></div></div>
+</section>
+</main></div>
+
+<div class="sheet" id="sheet"><div class="panel"><div class="phead"><h2 id="dT">Stock</h2><button class="star" id="dStar" aria-label="Watchlist">☆</button><button class="btn" id="dClose">Close ✕</button></div>
+<div class="mut small" id="dSub"></div><div class="row"><span id="dBand"></span><span class="small" id="dWhy"></span></div><div class="small neg" id="dFlags"></div>
+<div class="dg" id="dGrid" style="margin-top:10px"></div>
+<div class="row"><select id="aRule"><option value="">Choose alert rule</option><option value="priority">Enters priority band</option><option value="top15">Enters top-15 shortlist</option><option value="breakout">Qualified breakout with volume</option><option value="pullback">Qualified trend pullback</option><option value="weakness">Trend deterioration warning</option></select><button class="btn pri" id="aSave">Save alert</button><button class="btn" id="aDel">Remove</button></div>
+<section class="cp" id="chartPanel" hidden>
+<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b id="chartSymbol" style="font-size:18px">—</b><div class="cst" id="chartStatus"></div></div><div class="cst" id="chartDate"></div></div><div class="cst" id="chartOhlc"></div>
+<div class="cc"><span class="cl">CANDLE</span><button class="cb active" data-timeframe="1D">1D</button><button class="cb" data-timeframe="1W">1W</button><button class="cb" data-timeframe="1M">1M</button><span class="cl">RANGE</span><button class="cb" data-range="3M">3M</button><button class="cb" data-range="6M">6M</button><button class="cb active" data-range="1Y">1Y</button><button class="cb" data-range="2Y">2Y</button><button class="cb" data-range="ALL">ALL</button></div>
+<div class="cc"><label class="ck"><input id="ovEma20" type="checkbox" checked>EMA20</label><label class="ck"><input id="ovEma50" type="checkbox" checked>EMA50</label><label class="ck"><input id="ovEma200" type="checkbox">EMA200</label><label class="ck"><input id="ovBollinger" type="checkbox">Bollinger</label><label class="ck"><input id="ovVwap" type="checkbox">VWAP</label>
+<select id="indicatorSelect" class="cs"><option>RSI</option><option>MACD</option><option>ADX</option><option>Stochastic</option><option>ATR</option><option>OBV</option><option>MFI</option><option>KST</option></select></div>
+<div class="ct">Price</div><div id="priceChart" class="cx"></div><div class="ct">Volume</div><div id="volumeChart" class="cv"></div><div class="ct" id="indicatorTitle">RSI indicator</div><div id="indicatorChart" class="ci"></div>
+<p class="cst">Daily data · TradingView Lightweight Charts™</p></section>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
+<script src="assets/chart-app.js"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=2)=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const LS={get(k,f){try{const v=localStorage.getItem(k);return v==null?f:JSON.parse(v)}catch(_){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+const WK='booksScreenerWatchlistV1',AK='booksScreenerAlertsV1',SK='booksScreenerAlertStateV1';
+let D={},rows=[],meta={},cur=[],limit=50,sel=null;
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2200)};
+const watch=()=>new Set(LS.get(WK,[])),rules=()=>{const r=LS.get(AK,{}),m={};for(const[k,v]of Object.entries(r))m[k]=({score8:'priority',adx25:'weakness',below50:'weakness'})[v]||v;return m};
+const bandCls=b=>b==='Priority'?'ok':b==='Qualified watch'?'warn':'';
+const setupCls=s=>s==='Breakout'||s==='Trend pullback'?'ok':s==='Momentum continuation'?'warn':'';
+// ---- navigation
+function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo(0,0);if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);}
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
+// ---- data
+async function load(){
+ try{const r=await fetch('latest.json?t='+Date.now());if(!r.ok)throw new Error('latest.json not found ('+r.status+'). Run the screener or the demo-data script first.');D=await r.json();}
+ catch(e){const el=$('err');el.style.display='block';el.textContent=e.message;$('meta').textContent='No data';return}
+ rows=D.ranked||[];meta=D.metadata||{};
+ $('meta').textContent=`Run ${meta.run_date_ist||'—'} · Market data ${meta.market_data_date||'—'} · Benchmark ${meta.benchmark||'—'}`;
+ $('k1').textContent=fmt(meta.universe_eligible,0);$('k2').textContent=fmt(meta.ranked_rows,0);$('k3').textContent=fmt(meta.priority_count??0,0);$('k4').textContent=fmt(meta.history_failed,0);
+ const secs=[...new Set(rows.map(r=>r.sector).filter(s=>s&&s!=='Unclassified'))].sort();
+ $('fSector').innerHTML='<option value="">All sectors</option>'+secs.map(s=>`<option>${esc(s)}</option>`).join('');
+ home();sectors();render();watchView();
+ const h=location.hash.slice(1);if(['home','screen','sectors','watch'].includes(h))show(h);
+}
+function home(){
+ const top=rows.filter(r=>r.priority_status==='Priority').slice(0,15);
+ $('top').innerHTML=top.length?top.map(r=>`<button class="item" data-open="${esc(r.symbol)}"><span><span class="n">${esc(r.symbol)}</span><br><span class="mut small">${esc(r.setup)} · book ${fmt(r.score,0)}/10</span></span><span class="badge ok">${fmt(r.priority_score,1)}</span></button>`).join(''):'<div class="empty">None</div>';
+ 
+ const ch=D.changes||[];
+ $('chg').innerHTML=ch.length?ch.slice(0,30).map(x=>`<button class="item" data-open="${esc(x.symbol)}"><span><span class="n">${esc(x.symbol)}</span><br><span class="mut small">${esc(x.detail)}</span></span><span class="badge">${esc(x.type)}</span></button>`).join(''):'<div class="empty">None</div>';
+}
+const SM={score:['Avg score',x=>x.score,1],ema:['% above EMA50',x=>x.ema,0],rs:['% strong RS',x=>x.rs,0],pri:['Priority',x=>x.pri,0],set:['Setups',x=>x.set,0]};
+let secD=[];
+function sectors(){
+ const g={};rows.forEach(r=>{const s=r.sector;if(!s||s==='Unclassified')return;(g[s]=g[s]||[]).push(r)});
+ secD=Object.entries(g).map(([s,a])=>{const n=a.length,c=f=>a.filter(f).length;return{s,n,score:a.reduce((x,r)=>x+ +r.score,0)/n,pri:c(r=>r.priority_status==='Priority'),ema:100*c(r=>+r.close>+r.ema50)/n,rs:100*c(r=>+r.relative_strength_ratio_63>1)/n,set:c(r=>r.setup==='Breakout'||r.setup==='Trend pullback')}});
+ if(!$('hmM').options.length)$('hmM').innerHTML=Object.entries(SM).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+ const m=SM[$('hmM').value||'score'],v=secD.map(m[1]),lo=Math.min(...v),hi=Math.max(...v);
+ const col=x=>{const t=hi===lo?0:2*(x-lo)/(hi-lo)-1;return t>=0?`rgba(45,127,85,${.35+.6*t})`:`rgba(180,71,63,${.35+.6*-t})`};
+ const o=[...secD].sort((a,b)=>m[1](b)-m[1](a));
+ $('hmap').innerHTML=o.map(x=>`<button class="tile" data-sec="${esc(x.s)}" style="background:${col(m[1](x))}"><b>${esc(x.s)}</b><span>${fmt(m[1](x),m[2])}</span><small>${x.n} stocks</small></button>`).join('')||'<div class="empty">No data</div>';
+ $('secRows').innerHTML=o.map(x=>`<tr class="sec" data-sec="${esc(x.s)}"><td class="l nm" data-l="Sector"><b>${esc(x.s)}</b></td><td data-l="Stocks">${x.n}</td><td data-l="Avg score">${fmt(x.score,1)}</td><td data-l="% above EMA50">${fmt(x.ema,0)}</td><td data-l="% strong RS">${fmt(x.rs,0)}</td><td data-l="Priority">${x.pri}</td><td data-l="Setups">${x.set}</td></tr>`).join('');
+}
+$('hmM').addEventListener('change',sectors);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-sec]');if(!t)return;$('fSector').value=t.dataset.sec;$('fScore').value='0';limit=50;render();show('screen')});
+// ---- screener
+function filter(){
+ const q=$('q').value.toLowerCase().trim(),su=$('fSetup').value,bd=$('fBand').value,ms=+$('fScore').value,lq=+$('fLiq').value,ex=$('fExt').value,sc=$('fSector').value,so=$('fSort').value,w=watch(),wo=$('fWatch').checked;
+ const rank={Priority:3,'Qualified watch':2,'Not shortlisted':1};
+ cur=rows.filter(r=>(!q||(r.symbol+' '+(r.name||'')).toLowerCase().includes(q))&&(!su||r.setup===su)&&(!bd||r.priority_status===bd)&&+r.score>=ms&&+(r.average_daily_traded_value_20_inr||0)>=lq&&(!sc||r.sector===sc)&&(!wo||w.has(r.symbol))&&(ex!=='ns'||+(r.distance_ema20_pct??0)<=10)&&(ex!=='near'||Math.abs(+(r.distance_ema20_pct??999))<=5));
+ cur.sort((a,b)=>(rank[b.priority_status||'Not shortlisted']-rank[a.priority_status||'Not shortlisted'])||(+(b[so]??-Infinity)-+(a[so]??-Infinity))||String(a.symbol).localeCompare(b.symbol));
+}
+function render(){
+ filter();const w=watch(),page=cur.slice(0,limit);
+ $('cnt').textContent=`${cur.length} of ${rows.length}`;$('shown').textContent=`Showing ${page.length} of ${cur.length}`;$('more').style.display=cur.length>limit?'':'none';
+ const td=(l,c,h)=>`<td data-l="${l}"${c?` class="${c}"`:''}>${h}</td>`;
+ $('rows').innerHTML=page.length?page.map(r=>`<tr data-s="${esc(r.symbol)}">`
+  +td('','st l',`<button class="star" data-star="${esc(r.symbol)}" aria-label="Toggle watchlist">${w.has(r.symbol)?'★':'☆'}</button>`)
+  +td('Symbol','nm l',`<b>${esc(r.symbol)}</b><div class="mut small">${esc(r.name||'')}</div>`)
+  +td('Priority','',`<b>${fmt(r.priority_score,1)}</b>`)+td('Band','',`<span class="badge ${bandCls(r.priority_status)}">${esc(r.priority_status||'Not shortlisted')}</span>`)
+  +td('Setup','',`<span class="badge ${setupCls(r.setup)}">${esc(r.setup)}</span>`)+td('Book','',`<b>${fmt(r.score,0)}/${fmt(r.score_max,0)}</b>`)+td('Close','',fmt(r.close))
+  +td('Mcap ₹Cr','',fmt(r.market_cap_crore,0))+td('RSI','',fmt(r.rsi14,1))+td('ADX','',fmt(r.adx14,1))+td('Vol ×','',fmt(r.volume_ratio_20,2)+'×')
+  +td('Traded ₹Cr','',fmt((r.average_daily_traded_value_20_inr||0)/1e7,1))+td('RS 63d','',fmt(r.relative_strength_ratio_63,3)+'×')+td('EMA20 dist','',fmt(r.distance_ema20_pct,1)+'%')+'</tr>').join(''):'<tr><td colspan="14" class="empty">No rows match these filters.</td></tr>';
+}
+['fSetup','fBand','fScore','fLiq','fExt','fSector','fSort','fWatch'].forEach(i=>$(i).addEventListener('change',()=>{limit=50;render()}));
+let t;$('q').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{limit=50;render()},150)});
+$('more').addEventListener('click',()=>{limit+=50;render()});
+$('reset').addEventListener('click',()=>{$('q').value='';['fSetup','fBand','fLiq','fExt','fSector'].forEach(i=>$(i).value='');$('fScore').value='7';$('fSort').value='priority_score';$('fWatch').checked=false;limit=50;render()});
+if(matchMedia('(max-width:759px)').matches)$('fd').open=false;
+$('rows').addEventListener('click',e=>{const s=e.target.closest('[data-star]');if(s){e.stopPropagation();toggle(s.dataset.star);return}const tr=e.target.closest('tr[data-s]');if(tr)open(tr.dataset.s)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)open(b.dataset.open)});
+function toggle(sym){const s=watch();s.has(sym)?s.delete(sym):s.add(sym);LS.set(WK,[...s]);render();watchView();if(sel===sym)star()}
+// ---- detail
+function star(){$('dStar').textContent=watch().has(sel)?'★':'☆'}
+function open(sym){
+ location.href='../stock/?s='+encodeURIComponent(sym.replace(/\.NS$/,''));return;
+ const r=rows.find(x=>x.symbol===sym);if(!r)return;sel=sym;const b=r.score_breakdown||{};
+ $('dT').textContent=r.symbol;$('dSub').textContent=`${r.name||''} · ${r.sector||'Unclassified'} / ${r.industry||'Unclassified'} · as of ${r.date||'—'}`;
+ $('dBand').innerHTML=`<span class="badge ${bandCls(r.priority_status)}">${esc(r.priority_status||'Not shortlisted')} · ${fmt(r.priority_score,1)}/100</span> <span class="badge ${setupCls(r.setup)}">${esc(r.setup)}</span>`;
+ $('dWhy').textContent=(r.priority_reasons||[]).join(' · ');$('dFlags').textContent=(r.priority_risk_flags||[]).length?'⚠ '+r.priority_risk_flags.join(' · '):'';
+ const it=[['Book score',`${fmt(r.score,0)}/10`],['Close',fmt(r.close)],['Market cap',`₹${fmt(r.market_cap_crore,0)} Cr`],['Trend / Momentum',`${fmt(b.trend,0)}/3 · ${fmt(b.momentum,0)}/2`],['Participation / Structure',`${fmt(b.participation,0)}/2 · ${fmt(b.price_structure,0)}/2`],['Rel. strength 63d',r.relative_strength_ratio_63==null?'n/a':fmt(r.relative_strength_ratio_63,3)+'× NIFTY'],['Weekly trend',r.weekly_bull?'Positive':'Not positive'],['OBV',r.obv_rising_20?'Rising':'Not rising'],['RSI 14',fmt(r.rsi14,1)],['ADX · +DI/−DI',`${fmt(r.adx14,1)} · ${fmt(r.plus_di14,1)}/${fmt(r.minus_di14,1)}`],['MACD hist',fmt(r.macd_histogram,4)],['KST / signal',`${fmt(r.kst,2)} / ${fmt(r.kst_signal,2)}`],['Volume ×',fmt(r.volume_ratio_20,2)+'×'],['Avg traded 20d','₹'+fmt((r.average_daily_traded_value_20_inr||0)/1e7,1)+' Cr'],['vs EMA 20/50/200',`${fmt(r.distance_ema20_pct,1)}% / ${fmt(r.distance_ema50_pct,1)}% / ${fmt(r.distance_ema200_pct,1)}%`],['20d breakout / pullback',`${r.breakout_20d?'Yes':'No'} / ${r.pullback_ema20?'Yes':'No'}`],['ATR14 · stop',`${fmt(r.atr14)} · ${fmt(r.atr_stop_estimate)}`],['Est. quantity',r.estimated_quantity==null?'Not configured':fmt(r.estimated_quantity,0)]];
+ $('dGrid').innerHTML=it.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+ $('aRule').value=rules()[sym]||'';star();$('sheet').classList.add('on');document.body.style.overflow='hidden';$('sheet').firstElementChild.scrollTop=0;
+ if(window.StockChartPanel)window.StockChartPanel.load(sym);
+}
+function close(){$('sheet').classList.remove('on');document.body.style.overflow=''}
+$('dClose').addEventListener('click',close);$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+$('dStar').addEventListener('click',()=>toggle(sel));
+// ---- alerts
+const LAB={priority:'Priority band',top15:'Top-15 shortlist',breakout:'Qualified breakout with volume',pullback:'Qualified trend pullback',weakness:'Trend deterioration'};
+function trig(r,rule){if(!r)return false;
+ if(rule==='priority')return r.priority_status==='Priority'&&+r.priority_score>=+(meta.priority_threshold||82);
+ if(rule==='top15')return r.priority_status==='Priority'&&r.priority_rank!=null&&+r.priority_rank<=15;
+ if(rule==='breakout')return r.priority_eligible&&r.setup==='Breakout'&&+r.volume_ratio_20>=1.5;
+ if(rule==='pullback')return r.priority_eligible&&r.setup==='Trend pullback';
+ if(rule==='weakness')return +r.close<+r.ema50&&+r.minus_di14>+r.plus_di14&&+r.adx14>=20;return false}
+function notify(t,b){window.notifyAll&&notifyAll(t,b)}
+function watchView(){
+ const R=rules(),prev=LS.get(SK,{}),st={},en=Object.entries(R);
+ $('alerts').innerHTML=en.length?en.map(([s,rule])=>{const a=trig(rows.find(x=>x.symbol===s),rule);st[s+':'+rule]=a;if(a&&!prev[s+':'+rule]&&true)notify('Screener alert · '+s,LAB[rule]||rule);
+  return `<button class="item" data-open="${esc(s)}"><span><b>${esc(s)}</b><br><span class="mut small">${esc(LAB[rule]||rule)}</span></span><span class="badge ${a?'ok':''}">${a?'Triggered':'Watching'}</span></button>`}).join(''):'<div class="empty">None</div>';
+ LS.set(SK,st);const w=[...watch()].map(s=>rows.find(x=>x.symbol===s)).filter(Boolean);
+ $('wl').innerHTML=w.length?w.map(r=>`<button class="item" data-open="${esc(r.symbol)}"><span><b>${esc(r.symbol)}</b><br><span class="mut small">${esc(r.setup)} · book ${fmt(r.score,0)}/10</span></span><span class="badge ${bandCls(r.priority_status)}">${fmt(r.priority_score,1)}</span></button>`).join(''):'<div class="empty">Empty</div>';
+}
+$('aSave').addEventListener('click',()=>{const v=$('aRule').value;if(!sel||!v){toast('Choose an alert rule');return}const r=rules();r[sel]=v;LS.set(AK,r);watchView();toast('Alert saved')});
+$('aDel').addEventListener('click',()=>{const r=rules();delete r[sel];LS.set(AK,r);$('aRule').value='';watchView();toast('Alert removed')});
+// ---- csv
+const cv=v=>{if(v==null)return '""';let x=typeof v==='object'?JSON.stringify(v):String(v);if(/^\s*[=+\-@]/.test(x))x="'"+x;return '"'+x.replaceAll('"','""')+'"'};
+function dl(list,name){if(!list.length){toast('No rows to export');return}const k=Object.keys(list[0]),c=[k.map(cv).join(','),...list.map(r=>k.map(x=>cv(r[x])).join(','))].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('dlAll').addEventListener('click',()=>dl(rows,'all_ranked_stocks.csv'));$('dlFil').addEventListener('click',()=>dl(cur,'screened_candidates.csv'));
+Panes($('homeP'));
+load();
+})();
+</script></body></html>

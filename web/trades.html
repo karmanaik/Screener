@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eceff1">
+<title>Trades</title><link rel="stylesheet" href="assets/ui.css"><script src="../assets/common.js"></script></head><body>
+<div class="shell nosd"><main>
+<header class="top"><div><h1>Trades</h1><div class="sub small" id="meta">Loading…</div></div></header>
+<div id="gs"></div>
+<div id="err" class="card" style="display:none;border-color:var(--bad)"></div>
+<div class="kpis"><div class="card kpi"><div class="l">Buy</div><div class="v pos" id="kb">—</div></div><div class="card kpi"><div class="l">Sell</div><div class="v neg" id="ks">—</div></div><div class="card kpi"><div class="l">Hold</div><div class="v" id="kh">—</div></div><div class="card kpi"><div class="l">Covered</div><div class="v" id="kc">—</div></div></div>
+<div class="seg" id="seg"><button class="btn on" data-t="buy">Buy</button><button class="btn" data-t="sell">Sell</button><button class="btn" data-t="hold">Hold</button><button class="btn" data-t="all">All</button></div>
+<div class="card"><details class="fd" id="fd" open><summary><span>Filters</span><span class="mut small" id="cnt"></span></summary>
+<div class="filters"><input class="wide field" id="q" type="search" placeholder="Search" autocomplete="off"><select id="fSec"><option value="">All sectors</option></select>
+<input class="field" id="eq" type="number" min="0" inputmode="decimal" placeholder="Equity ₹"><input class="field" id="rk" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Risk % per trade"></div></details></div>
+<div style="height:10px"></div>
+<table class="tbl"><thead><tr><th class="l">Symbol</th><th>Signal</th><th>Combined</th><th>Fund</th><th>Tech</th><th class="hm">Setup</th><th>Entry</th><th>Stop</th><th>Target</th><th>Qty</th><th class="l hm">Why</th></tr></thead><tbody id="rows"></tbody></table>
+<div class="more"><button class="btn" id="more">More</button><span class="mut small" id="shown"></span></div>
+</main></div>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=2)=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const LS={get(k,f){try{const v=localStorage.getItem(k);return v==null?f:JSON.parse(v)}catch(_){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+let T=[],cur=[],tab='buy',limit=50;
+async function load(){
+ try{const a=await fetch('trades.json?t='+Date.now());if(!a.ok)throw new Error('No trades data');const j=await a.json();T=j.items||[];
+  $('meta').textContent=`Technical ${j.technical_date||'—'} · Fundamental ${j.fundamental_date||'—'}`;
+  $('fSec').innerHTML='<option value="">All sectors</option>'+[...new Set(T.map(t=>t.sector).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join('');
+  const c=k=>T.filter(t=>t.sig===k).length;$('kb').textContent=c('buy');$('ks').textContent=c('sell');$('kh').textContent=c('hold');$('kc').textContent=T.length;
+  const e=LS.get('tradesRisk',{});$('eq').value=e.eq??'';$('rk').value=e.rk??'';render()}
+ catch(e){const el=$('err');el.style.display='block';el.textContent=e.message;$('meta').textContent='No data'}}
+function render(){
+ const q=$('q').value.toLowerCase().trim(),sc=$('fSec').value,eq=+$('eq').value,rk=+$('rk').value;
+ cur=T.filter(t=>(tab==='all'||t.sig===tab)&&(!sc||t.sector===sc)&&(!q||(t.sym+' '+t.name).toLowerCase().includes(q)));
+ cur.sort((a,b)=>tab==='sell'?a.comb-b.comb:b.comb-a.comb);const p=cur.slice(0,limit);
+ $('cnt').textContent=cur.length;$('shown').textContent=`${p.length}/${cur.length}`;$('more').style.display=cur.length>limit?'':'none';
+ const td=(l,c,h)=>`<td data-l="${l}"${c?` class="${c}"`:''}>${h}</td>`;
+ $('rows').innerHTML=p.length?p.map(t=>{const q=eq>0&&rk>0&&t.risk>0?Math.floor(eq*rk/100/t.risk):null;
+  return `<tr data-s="${esc(t.sym)}" style="cursor:pointer">`+td('Symbol','nm l',`<b>${esc(t.sym)}</b><div class="mut small">${esc(t.name)}</div>`)
+  +td('Signal','',`<span class="badge ${t.sig}">${t.sig==='buy'?(t.strong?'STRONG BUY':'BUY'):t.sig.toUpperCase()}</span>`)
+  +td('Combined','',`<b>${fmt(t.comb,1)}</b>`)+td('Fund','',fmt(t.F,0))+td('Tech','',fmt(t.P,0))+td('Setup','hm',esc(t.setup))
+  +td('Entry','',fmt(t.entry))+td('Stop','',fmt(t.stop))+td('Target','',fmt(t.target))+td('Qty','',q==null?'—':fmt(q,0))
+  +td('Why','l hm',esc(t.why.join(' · ')))+'</tr>'}).join(''):'<tr><td colspan="11" class="empty">None</td></tr>'}
+$('seg').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;limit=50;$('seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));render()});
+$('fSec').addEventListener('change',()=>{limit=50;render()});let t;$('q').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{limit=50;render()},150)});
+['eq','rk'].forEach(i=>$(i).addEventListener('input',()=>{LS.set('tradesRisk',{eq:$('eq').value,rk:$('rk').value});render()}));
+$('rows').addEventListener('click',e=>{const r=e.target.closest('tr[data-s]');if(r)location.href='../stock/?s='+encodeURIComponent(r.dataset.s)});
+$('more').addEventListener('click',()=>{limit+=50;render()});
+if(matchMedia('(max-width:759px)').matches)$('fd').open=false;
+load();
+})();
+</script></body></html>

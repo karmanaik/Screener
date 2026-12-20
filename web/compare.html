@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eceff1">
+<title>Compare</title><link rel="stylesheet" href="../ui.css"><script src="../assets/common.js"></script></head><body>
+<div class="shell nosd"><main>
+<header class="top"><div><h1>Compare</h1><div class="sub small" id="meta">Pick a stock to see every peer in its sector</div></div></header>
+<div class="seg" id="seg"><button class="btn on" data-m="p">Sector peers</button><button class="btn" data-m="h">Head to head</button></div>
+<div class="filters" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:0 0 12px"><div><input class="field" id="ia" type="search" placeholder="Search a stock" autocomplete="off"></div><div id="wb"><input class="field" id="ib" type="search" placeholder="Stock B" autocomplete="off"></div></div>
+<div id="out"><div class="empty">Search a stock above.</div></div>
+</main></div>
+<script>
+(()=>{'use strict';
+if(!window.Search){document.body.innerHTML='<p style="padding:16px">App files are updating. <a href="">Reload</a></p>';return}
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=1,s='')=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d})+s;
+const norm=s=>String(s||'').toUpperCase().replace(/\.NS$/,'');
+const q=new URLSearchParams(location.search);let A=norm(q.get('a')),B=norm(q.get('b')),mode=B?'h':'p',P=null,PM={},E={},sortK=null,sortD=-1,tok=0;
+const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
+// key, label, decimals, suffix, better (1 higher / -1 lower / 0 none), getter over {t:technical, f:fundamental}
+const M=[['price','Price',2,'',0,d=>d.t?.close??d.f?.price],['mcap','Market cap ₹Cr',0,'',0,d=>d.t?.market_cap_crore??d.f?.market_cap_cr],
+['fc','Fund · Core composite',1,'',1,d=>d.f?.scores?.composite],['fcomp','Fund · Compounders',1,'',1,d=>d.f?.scores?.compounders],['fdv','Fund · Deep value',1,'',1,d=>d.f?.scores?.deep_value],['fg','Fund · GARP leaders',1,'',1,d=>d.f?.scores?.garp_leaders],
+['pe','P/E',1,'',-1,d=>d.f?.metrics?.pe>0?d.f.metrics.pe:null],['pb','P/B',1,'',-1,d=>d.f?.metrics?.pb],['roe','ROE %',1,'',1,d=>d.f?.metrics?.roe_pct],['roic','ROIC %',1,'',1,d=>d.f?.metrics?.roic_pct],['rg','Revenue growth %',1,'',1,d=>d.f?.metrics?.rev_growth_pct],['opm','Op margin %',1,'',1,d=>d.f?.metrics?.op_margin_pct],['de','Debt / Equity',2,'',-1,d=>d.f?.metrics?.debt_to_equity],['dcf','DCF upside %',1,'',1,d=>d.f?.metrics?.dcf_upside_pct],['flags','Red flags',0,'',-1,d=>d.f?d.f.red_flag_count:null],
+['r1y','1Y return %',1,'',1,d=>d.f?.performance?.ret_1y_pct],['a1y','1Y alpha %',1,'',1,d=>d.f?.performance?.alpha_1y_pct],
+['tp','Tech · Priority score',1,'',1,d=>d.t?.priority_score],['ts','Tech · Book score /10',0,'',1,d=>d.t?.score],['rsi','RSI 14',1,'',0,d=>d.t?.rsi14],['adx','ADX 14',1,'',1,d=>d.t?.adx14],['rs','Rel. strength 63d',2,'×',1,d=>d.t?.relative_strength_ratio_63],['vol','Volume ×',2,'×',1,d=>d.t?.volume_ratio_20],['d50','Dist. EMA50 %',1,'',0,d=>d.t?.distance_ema50_pct]];
+const xs=d=>{const x={};for(const m of M){const v=m[5](d);x[m[0]]=v!=null&&Number.isFinite(+v)?+v:null}return x};
+const med=a=>{a=a.filter(v=>v!=null).sort((x,y)=>x-y);if(!a.length)return null;const h=a.length>>1;return a.length%2?a[h]:(a[h-1]+a[h])/2};
+// one entry per symbol: from the sector dataset when present, otherwise from the per-stock files
+async function ent(s){
+ if(E[s])return E[s];
+ if(PM[s]){const r=PM[s];return E[s]={s,n:r.n,sec:r.sec,i:r.i,x:xs(r)}}
+ const e=encodeURIComponent(s),[t,f,m]=await Promise.all([get('../technical/stock/'+e+'.json'),get('../fundamental/stock/'+e+'.json'),Search.lookup(s)]);
+ let sec=f?.sector||t?.sector||m?.[2]||'';if(sec==='Unclassified')sec='';
+ return E[s]={s,n:f?.name||t?.name||m?.[1]||'',sec,i:f?.industry||'',x:xs({t,f}),none:!t&&!f}}
+const row=(l,a,b,fn)=>`<tr>${l}${fn}</tr>`;
+function h2h(a,b){
+ const rows=M.map(([k,l,dec,suf,bt])=>{const x=a.x[k],y=b.x[k];let wa='',wb='';if(bt&&x!=null&&y!=null&&x!==y){const aw=bt>0?x>y:x<y;wa=aw?'w':'';wb=aw?'':'w'}
+  return `<tr><td>${l}</td><td class="${wa}">${fmt(x,dec,suf)}</td><td class="${wb}">${fmt(y,dec,suf)}</td></tr>`}).join('');
+ $('out').innerHTML=`<div class="scroll"><table class="h2h"><thead><tr><th></th><th>${esc(a.s)}<div class="mut small">${esc(a.n)}</div></th><th>${esc(b.s)}<div class="mut small">${esc(b.n)}</div></th></tr></thead><tbody>${rows}</tbody></table></div>`}
+function peers(a){
+ if(!a.sec){$('out').innerHTML=`<div class="empty">${esc(a.s)} has no sector on record, so there are no peers to compare.</div>`;return}
+ if(!P){$('out').innerHTML='<div class="empty">Peer data not found (assets/peers.json). Rebuild the site, or use Head to head.</div>';return}
+ const ps=P.rows.filter(r=>r.sec===a.sec&&r.s!==a.s).map(r=>({s:r.s,n:r.n,x:r.x||(r.x=xs(r))})),all=[a,...ps];
+ if(!sortK)sortK=all.some(r=>r.x.fc!=null)?'fc':'tp';
+ const best={},mid={};for(const[k,,,,bt]of M){const v=all.map(r=>r.x[k]).filter(z=>z!=null);mid[k]=med(v);const bv=bt&&v.length>1?(bt>0?Math.max(...v):Math.min(...v)):null;best[k]=bv!=null&&v.filter(z=>z===bv).length<=3?bv:null}
+ ps.sort((p,q)=>{const u=p.x[sortK],v=q.x[sortK];return u==null?(v==null?0:1):v==null?-1:sortD*(u-v)||p.s.localeCompare(q.s)});
+ const cell=(r,m)=>{const v=r.x[m[0]];return `<td${best[m[0]]!=null&&v===best[m[0]]?' class="w"':''}>${fmt(v,m[2],m[3])}</td>`};
+ const head=`<tr><th>Stock</th>${M.map(m=>`<th data-k="${m[0]}" title="Sort by ${esc(m[1])}">${esc(m[1])}${sortK===m[0]?(sortD<0?' ↓':' ↑'):''}</th>`).join('')}</tr>`;
+ const me=`<tr class="me"><td><b>${esc(a.s)}</b><div class="small">${esc(a.n)}</div></td>${M.map(m=>cell(a,m)).join('')}</tr>`;
+ const md=`<tr class="med"><td>Sector median<div class="small">${all.length} stocks</div></td>${M.map(m=>`<td>${fmt(mid[m[0]],m[2],m[3])}</td>`).join('')}</tr>`;
+ const body=ps.map(r=>`<tr><td><a href="../stock/?s=${encodeURIComponent(r.s)}"><b>${esc(r.s)}</b></a> <button class="btn vs" data-vs="${esc(r.s)}" title="Compare ${esc(a.s)} with ${esc(r.s)}">vs</button><div class="mut small">${esc(r.n)}</div></td>${M.map(m=>cell(r,m)).join('')}</tr>`).join('');
+ $('out').innerHTML=`<div class="small mut" style="margin-bottom:8px"><b>${esc(a.s)}</b> against ${ps.length} peers in <b>${esc(a.sec)}</b>${a.i?' · '+esc(a.i):''}. Green = best value in the sector for that column. Tap a heading to sort.</div>`+(ps.length?'':'<div class="empty">No other stocks in this sector in the dataset.</div>')+`<div class="ptw"><table class="pt"><thead>${head}</thead><tbody>${me}${md}${body}</tbody></table></div>`;
+ $('meta').textContent=`${a.sec} · ${all.length} stocks`}
+async function go(){
+ const my=++tok;document.querySelectorAll('#seg .btn').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));$('wb').style.display=mode==='h'?'':'none';
+ history.replaceState(null,'','?a='+encodeURIComponent(A)+(mode==='h'&&B?'&b='+encodeURIComponent(B):''));
+ try{
+  if(!A||(mode==='h'&&!B)){$('out').innerHTML=`<div class="empty">${A?'Now search stock B.':'Search a stock above.'}</div>`;return}
+  $('out').innerHTML='<div class="empty">Loading…</div>';
+  const a=await ent(A),b=mode==='h'?await ent(B):null;if(my!==tok)return;
+  if(a.none&&!a.sec){$('out').innerHTML=`<div class="empty">No data for ${esc(A)}.</div>`;return}
+  mode==='h'?h2h(a,b):peers(a)}
+ catch(e){console.error(e);$('out').innerHTML='<div class="empty">Could not load comparison data. Reload and try again.</div>'}}
+$('seg').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;mode=b.dataset.m;go()});
+$('out').addEventListener('click',e=>{const v=e.target.closest('[data-vs]');if(v){B=v.dataset.vs;mode='h';go();window.scrollTo(0,0);return}
+ const h=e.target.closest('th[data-k]');if(h){sortD=sortK===h.dataset.k?-sortD:(M.find(m=>m[0]===h.dataset.k)[4]<0?1:-1);sortK=h.dataset.k;go()}});
+document.addEventListener('DOMContentLoaded',async()=>{
+ Search.attach($('ia'),s=>{A=norm(s);sortK=null;go()});Search.attach($('ib'),s=>{B=norm(s);mode='h';go()});
+ const d=await get('../assets/peers.json');if(d&&Array.isArray(d.rows)){P=d;for(const r of d.rows)PM[r.s]=r}
+ go()});
+})();
+</script></body></html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eceff1">
+<title>Stock</title><link rel="stylesheet" href="../ui.css"><script src="../assets/common.js"></script></head><body>
+<div class="shell nosd"><main>
+<header class="top"><div><h1 id="t">—</h1><div class="sub small" id="sub"></div><div class="row" id="badges" style="margin:6px 0 0"></div></div>
+<div style="display:flex;gap:8px;align-items:center"><button class="star" id="star" aria-label="Watchlist">☆</button><a class="btn" id="cmpB" href="../compare/" style="text-decoration:none">Compare</a><a class="btn" href="javascript:history.back()" style="text-decoration:none">← Back</a></div></header>
+<div id="gs"></div>
+<div id="err" class="card" style="display:none;border-color:var(--bad)"></div>
+<div class="seg" id="seg"><button class="btn on" data-p="ov">Overview</button><button class="btn" data-p="te">Technical</button><button class="btn" data-p="fu">Fundamental</button></div>
+
+<section class="view on" id="p-ov"><div class="card"><div class="dg" id="ovG"></div><div class="small" id="ovW" style="margin-top:10px"></div></div></section>
+
+<section class="view" id="p-te"><div id="teNone" class="empty" style="display:none">Not covered</div><div id="teBody">
+<div class="small neg" id="teFl"></div><div class="dg" id="teG"></div>
+<div class="row"><select id="aRule"><option value="">Alert rule</option><option value="priority">Enters priority band</option><option value="top15">Enters top-15</option><option value="breakout">Qualified breakout</option><option value="pullback">Qualified pullback</option><option value="weakness">Trend deterioration</option></select><button class="btn pri" id="aSave">Save alert</button><button class="btn" id="aDel">Remove</button></div>
+<section class="cp" id="chartPanel" hidden>
+<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b id="chartSymbol" style="font-size:18px">—</b><div class="cst" id="chartStatus"></div></div><div class="cst" id="chartDate"></div></div><div class="cst" id="chartOhlc"></div>
+<div class="cc"><span class="cl">CANDLE</span><button class="cb active" data-timeframe="1D">1D</button><button class="cb" data-timeframe="1W">1W</button><button class="cb" data-timeframe="1M">1M</button><span class="cl">RANGE</span><button class="cb" data-range="3M">3M</button><button class="cb" data-range="6M">6M</button><button class="cb active" data-range="1Y">1Y</button><button class="cb" data-range="2Y">2Y</button><button class="cb" data-range="ALL">ALL</button></div>
+<div class="cc"><label class="ck"><input id="ovEma20" type="checkbox" checked>EMA20</label><label class="ck"><input id="ovEma50" type="checkbox" checked>EMA50</label><label class="ck"><input id="ovEma200" type="checkbox">EMA200</label><label class="ck"><input id="ovBollinger" type="checkbox">Bollinger</label><label class="ck"><input id="ovVwap" type="checkbox">VWAP</label>
+<select id="indicatorSelect" class="cs"><option>RSI</option><option>MACD</option><option>ADX</option><option>Stochastic</option><option>ATR</option><option>OBV</option><option>MFI</option><option>KST</option></select></div>
+<div class="ct">Price</div><div id="priceChart" class="cx"></div><div class="ct">Volume</div><div id="volumeChart" class="cv"></div><div class="ct" id="indicatorTitle">RSI indicator</div><div id="indicatorChart" class="ci"></div>
+<p class="cst">Daily data · TradingView Lightweight Charts™</p></section></div></section>
+
+<section class="view" id="p-fu"><div id="fuNone" class="empty" style="display:none">Not covered</div><div id="fuBody">
+<div class="small neg" id="fuFl"></div>
+<h2>Scores</h2><div class="dg" id="fuS"></div><h2 style="margin-top:12px">Metrics</h2><div class="dg" id="fuM"></div><h2 style="margin-top:12px">Performance</h2><div class="dg" id="fuP"></div>
+<h2 style="margin-top:12px">Position &amp; notes</h2><div class="row"><input class="field" id="pQty" type="number" min="0" inputmode="decimal" placeholder="Quantity"><input class="field" id="pAvg" type="number" min="0" inputmode="decimal" placeholder="Avg buy ₹"></div><div class="small" id="pPnl"></div>
+<textarea class="field" id="note" rows="3" placeholder="Notes"></textarea><div class="row"><button class="btn pri" id="saveNote">Save</button></div></div></section>
+</main></div>
+<div class="toast" id="toast"></div>
+<script>window.CHART_BASE='../technical/'</script>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
+<script src="../technical/assets/chart-app.js"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=2,s='')=>v==null||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d})+s;
+const ret=v=>v==null?'—':`<span class="${v>=0?'pos':'neg'}">${v>0?'+':''}${fmt(v,1,'%')}</span>`;
+const LS={get(k,f){try{const v=localStorage.getItem(k);return v==null?f:JSON.parse(v)}catch(_){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+const grid=a=>a.map(([k,v])=>`<div><span>${esc(k)}</span><b>${v}</b></div>`).join('');
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2000)};
+const base=(new URLSearchParams(location.search).get('s')||'').toUpperCase().replace(/\.NS$/,''),sym=base+'.NS';
+const get=u=>fetch(u+(u.includes('?')?'&':'?')+'t='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null);
+const WT='booksScreenerWatchlistV1',AK='booksScreenerAlertsV1',WF='nse_terminal_watchlist_v1',PK='nse_terminal_portfolio_v1',NK='nse_terminal_notes_v1';
+let R=null,F=null,X=null;
+document.querySelectorAll('#seg [data-p]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='p-'+b.dataset.p));if(b.dataset.p==='te'&&R&&window.StockChartPanel)StockChartPanel.load(sym)}));
+const inW=()=>LS.get(WT,[]).includes(sym)||LS.get(WF,[]).includes(base);
+function star(){$('star').textContent=inW()?'★':'☆'}
+$('star').addEventListener('click',()=>{const a=LS.get(WT,[]),b=LS.get(WF,[]);if(inW()){LS.set(WT,a.filter(x=>x!==sym));LS.set(WF,b.filter(x=>x!==base))}else{if(!a.includes(sym))a.push(sym);if(!b.includes(base))b.push(base);LS.set(WT,a);LS.set(WF,b)}star()});
+async function init(){
+ if(!base){$('err').style.display='block';$('err').textContent='No symbol';return}
+ const enc=encodeURIComponent(base),[t,f,x,m]=await Promise.all([get('../technical/stock/'+enc+'.json'),get('../fundamental/stock/'+enc+'.json'),get('../trades/trades.json'),Search.lookup(base)]);
+ R=t;F=f;X=(x?.items||[]).find(i=>i.sym===base)||null;
+ const name=R?.name||F?.name||m?.[1]||'',sec=F?.sector||R?.sector||m?.[2]||'';document.title=base;$('t').textContent=base;$('sub').textContent=[name,sec&&sec!=='Unclassified'?sec:'',F?.industry].filter(Boolean).join(' · ');star();
+ if(!R&&!F&&!m){$('err').style.display='block';$('err').textContent='Symbol not found';return}
+ if(!R&&!F){$('err').style.display='block';$('err').textContent='No data available for this stock yet'}
+ $('badges').innerHTML=(X?`<span class="badge ${X.sig}">${X.sig==='buy'?(X.strong?'STRONG BUY':'BUY'):X.sig.toUpperCase()}</span>`:'')+(F?.is_quality_pullback?'<span class="badge ok">Quality on sale</span>':'')+(F&&F.red_flag_count?`<span class="badge bad">${F.red_flag_count} red flags</span>`:'');
+ ov();tech();fund();if(R&&!R.in_screen&&R.in_screen!==undefined)$('sub').textContent+=' · outside ranked universe'}
+function ov(){const px=R?.close??F?.price;
+ $('ovG').innerHTML=grid([['Price',fmt(px)],['Market cap',`₹${fmt(R?.market_cap_crore??F?.market_cap_cr,0)} Cr`],['Signal',X?X.sig.toUpperCase():'—'],['Combined',X?fmt(X.comb,1):'—'],['Fundamental',F?fmt(F.scores?.composite,1):'—'],['Technical priority',R?fmt(R.priority_score,1):'—'],['Setup',esc(R?.setup||'—')],['Entry',X?fmt(X.entry):'—'],['Stop',X?fmt(X.stop):'—'],['Target',X?fmt(X.target):'—']]);
+ $('ovW').textContent=X?X.why.join(' · '):''}
+function tech(){
+ if(!R){$('teBody').style.display='none';$('teNone').style.display='block';return}const r=R,b=r.score_breakdown||{};
+ $('teFl').textContent=(r.priority_risk_flags||[]).length?'⚠ '+r.priority_risk_flags.join(' · '):'';
+ $('teG').innerHTML=grid([['Priority',`${esc(r.priority_status)} · ${fmt(r.priority_score,1)}/100`],['Book score',`${fmt(r.score,0)}/10`],['Trend / Momentum',`${fmt(b.trend,0)}/3 · ${fmt(b.momentum,0)}/2`],['Participation / Structure',`${fmt(b.participation,0)}/2 · ${fmt(b.price_structure,0)}/2`],['Rel. strength 63d',r.relative_strength_ratio_63==null?'—':fmt(r.relative_strength_ratio_63,3)+'×'],['Weekly trend',r.weekly_bull?'Positive':'Not positive'],['OBV',r.obv_rising_20?'Rising':'Not rising'],['RSI 14',fmt(r.rsi14,1)],['ADX · +DI/−DI',`${fmt(r.adx14,1)} · ${fmt(r.plus_di14,1)}/${fmt(r.minus_di14,1)}`],['MACD hist',fmt(r.macd_histogram,4)],['KST / signal',`${fmt(r.kst,2)} / ${fmt(r.kst_signal,2)}`],['Volume ×',fmt(r.volume_ratio_20,2)+'×'],['Avg traded 20d','₹'+fmt((r.average_daily_traded_value_20_inr||0)/1e7,1)+' Cr'],['vs EMA 20/50/200',`${fmt(r.distance_ema20_pct,1)}% / ${fmt(r.distance_ema50_pct,1)}% / ${fmt(r.distance_ema200_pct,1)}%`],['ATR14 · stop',`${fmt(r.atr14)} · ${fmt(r.atr_stop_estimate)}`],['As of',esc(r.date||'—')]]);
+ $('aRule').value=LS.get(AK,{})[sym]||''}
+$('aSave').addEventListener('click',()=>{const v=$('aRule').value;if(!v){toast('Choose a rule');return}const a=LS.get(AK,{});a[sym]=v;LS.set(AK,a);toast('Saved')});
+$('aDel').addEventListener('click',()=>{const a=LS.get(AK,{});delete a[sym];LS.set(AK,a);$('aRule').value='';toast('Removed')});
+function fund(){
+ if(!F){$('fuBody').style.display='none';$('fuNone').style.display='block';return}const s=F,m=s.metrics||{},p=s.performance||{},c=s.scores||{};
+ $('fuFl').textContent=(s.red_flags||[]).length?'⚠ '+s.red_flags.join(' · '):'';
+ $('fuS').innerHTML=grid([['Core composite',fmt(c.composite,1)],['Compounders',fmt(c.compounders,1)],['Deep value',fmt(c.deep_value,1)],['GARP leaders',fmt(c.garp_leaders,1)],['Value',fmt(c.value,1)],['GARP',fmt(c.garp,1)],['Growth',fmt(c.growth,1)],['Valuation',fmt(c.valuation,1)],['Moat',fmt(c.moat,1)],['Forensic',fmt(c.forensic,1)]]);
+ $('fuM').innerHTML=grid([['P/E · Fwd P/E',`${fmt(m.pe,1)} · ${fmt(m.forward_pe,1)}`],['P/B',fmt(m.pb,1)],['PEG · Lynch',`${fmt(m.peg)} · ${fmt(m.lynch_ratio)}`],['Graham upside',fmt(m.graham_upside_pct,1,'%')],['DCF upside',fmt(m.dcf_upside_pct,1,'%')],['ROE · ROIC',`${fmt(m.roe_pct,1,'%')} · ${fmt(m.roic_pct,1,'%')}`],['Revenue growth',fmt(m.rev_growth_pct,1,'%')],['EPS growth',fmt(m.eps_growth_pct,1,'%')],['Op · Net margin',`${fmt(m.op_margin_pct,1,'%')} · ${fmt(m.net_margin_pct,1,'%')}`],['FCF margin · yield',`${fmt(m.fcf_margin_pct,1,'%')} · ${fmt(m.fcf_yield_pct,1,'%')}`],['Debt/Equity',fmt(m.debt_to_equity)],['OCF / NI',fmt(m.ocf_to_ni)],['Dividend yield',fmt(m.div_yield_pct,2,'%')],['Beta',fmt(m.beta)],['Institutional / Insider',`${fmt(m.inst_own_pct,1,'%')} / ${fmt(m.insider_own_pct,1,'%')}`],['52w high · low',`${fmt(s.fifty_two_wk_high)} · ${fmt(s.fifty_two_wk_low)}`]]);
+ $('fuP').innerHTML=grid([['1M',ret(p.ret_1m_pct)],['3M',ret(p.ret_3m_pct)],['1Y',ret(p.ret_1y_pct)],['Alpha 3M',ret(p.alpha_3m_pct)],['Alpha 1Y',ret(p.alpha_1y_pct)],['From 52w high',fmt(s.pct_from_52w_high,1,'%')],['50 / 200 DMA',`${fmt(p.dma_50)} / ${fmt(p.dma_200)}`],['Above 200 DMA',p.above_200dma?'Yes':'No']]);
+ const pos=LS.get(PK,{})[base]||{};$('pQty').value=pos.qty??'';$('pAvg').value=pos.avgPrice??'';$('note').value=LS.get(NK,{})[base]||'';pnl()}
+function pnl(){const q=+$('pQty').value,a=+$('pAvg').value,px=F?.price;$('pPnl').innerHTML=q>0&&a>0&&px?`Value ₹${fmt(q*px,0)} · P&amp;L ${ret((px/a-1)*100)} (₹${fmt(q*(px-a),0)})`:''}
+['pQty','pAvg'].forEach(i=>$(i).addEventListener('input',pnl));
+$('saveNote').addEventListener('click',()=>{const P=LS.get(PK,{}),N=LS.get(NK,{}),q=+$('pQty').value,a=+$('pAvg').value;if(q>0&&a>0)P[base]={qty:q,avgPrice:a};else delete P[base];const n=$('note').value.trim();if(n)N[base]=n;else delete N[base];LS.set(PK,P);LS.set(NK,N);toast('Saved')});
+$('cmpB').href='../compare/?a='+encodeURIComponent(base);
+init();
+})();
+</script></body></html>

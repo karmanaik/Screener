@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eceff1"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./app-icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./app-icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="description" content="Independent technical and fundamental research workspaces for Indian equities.">
+<title>India Equity Screener</title><link rel="stylesheet" href="ui.css"><script src="assets/common.js"></script>
+<style>.hero{max-width:1000px;margin:auto;padding:max(28px,env(safe-area-inset-top)) 16px 40px}.opts{display:grid;gap:14px;margin-top:22px}.opt{display:flex;flex-direction:column;gap:8px;text-decoration:none;color:inherit;padding:22px;min-height:150px;transition:transform .15s,border-color .15s}.opt:hover{transform:translateY(-2px);border-color:var(--acc)}.opt h2{font-size:24px;margin:10px 0 0}.opt .go{margin-top:auto;color:var(--acc);font-weight:750}.tags{display:flex;gap:6px;flex-wrap:wrap}@media(min-width:900px){.opts{grid-template-columns:repeat(4,1fr)}}</style></head><body>
+<div class="hero"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="kick">India Equity Research</div><span style="display:flex;gap:8px"><button class="btn" id="install" hidden>Install</button><a class="btn" href="./settings/" style="text-decoration:none">⚙</a></span></div>
+<h1 style="margin-top:28px;font-size:clamp(32px,7vw,52px)">India Equity Screener</h1>
+<div id="gs" style="margin-top:20px"></div>
+<div class="opts"><a class="card opt" href="./technical/"><h2>Technical</h2><span class="sub">Trend, momentum, volume, charts</span><span class="go">Open →</span></a>
+<a class="card opt" href="./fundamental/"><h2>Fundamental</h2><span class="sub">Quality, value, growth, forensics</span><span class="go">Open →</span></a>
+<a class="card opt" href="./reports/"><h2>Reports</h2><span class="sub">Market breadth, sectors, movers, valuation</span><span class="go">Open →</span></a>
+<a class="card opt" href="./trades/"><h2>Trades</h2><span class="sub">Buy / Sell signals from both</span><span class="go">Open →</span></a></div></div>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js',{scope:'./'}).catch(()=>{}));
+let dp=null;const b=document.getElementById('install');addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;b.hidden=false});
+b.addEventListener('click',async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;b.hidden=true});addEventListener('appinstalled',()=>{b.hidden=true});</script></body></html>

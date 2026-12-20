@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eceff1">
+<title>Settings</title><link rel="stylesheet" href="../ui.css"><script src="../assets/common.js"></script></head><body>
+<div class="shell nosd"><main style="max-width:640px">
+<header class="top"><h1>Settings</h1><a class="btn" href="../" style="text-decoration:none">Home</a></header>
+<div class="card"><h2>Theme</h2><div class="seg" id="th"><button class="btn" data-t="auto">Auto</button><button class="btn" data-t="light">Light</button><button class="btn" data-t="dark">Dark</button></div></div>
+<div style="height:12px"></div>
+<div class="card"><h2>Notifications</h2>
+<label class="chk"><input type="checkbox" id="alOn"> Alerts enabled</label>
+<div class="row"><button class="btn" id="perm">Enable browser notifications</button><button class="btn" id="testB">Test</button></div><div class="small mut" id="permS"></div></div>
+<div style="height:12px"></div>
+<div class="card"><h2>Telegram</h2>
+<div class="row" style="margin-top:0"><input class="field" id="tok" type="password" placeholder="Bot token" autocomplete="off"><input class="field" id="chat" placeholder="Chat ID" autocomplete="off"></div>
+<label class="chk"><input type="checkbox" id="tgOn"> Send alerts to Telegram while the app is open</label>
+<div class="row"><button class="btn pri" id="save">Save</button><button class="btn" id="tgTest">Send test</button></div><div class="small" id="tgS"></div>
+<p class="small mut">Token and chat ID stay in this browser. Get a token from @BotFather, send your bot a message, then open api.telegram.org/bot&lt;token&gt;/getUpdates for the chat ID. For alerts when the app is closed, add repo secrets <b>TELEGRAM_BOT_TOKEN</b> and <b>TELEGRAM_CHAT_ID</b>.</p></div>
+</main></div>
+<script>
+(()=>{if(!window.Settings){document.body.innerHTML='<p style="padding:16px">App files are updating. <a href="">Reload</a></p>';return}const $=id=>document.getElementById(id),S=Settings.get();
+const mark=()=>{const t=Settings.get().theme||'auto';$('th').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t))};mark();
+$('th').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){Settings.set({theme:b.dataset.t});mark()}});
+$('alOn').checked=!S.alertsOff;$('alOn').addEventListener('change',()=>Settings.set({alertsOff:!$('alOn').checked}));
+const perm=()=>$('permS').textContent='Notification' in window?'Browser permission: '+Notification.permission:'Browser notifications not supported here';perm();
+$('perm').addEventListener('click',async()=>{try{if('Notification' in window)await Notification.requestPermission()}catch(_){}perm()});
+$('testB').addEventListener('click',()=>{try{notifyAll('Test','Notifications are working')}catch(_){}});
+$('tok').value=S.tgToken||'';$('chat').value=S.tgChat||'';$('tgOn').checked=!!S.tgOn;
+$('save').addEventListener('click',()=>{Settings.set({tgToken:$('tok').value.trim(),tgChat:$('chat').value.trim(),tgOn:$('tgOn').checked});$('tgS').textContent='Saved'});
+$('tgTest').addEventListener('click',async()=>{const t=$('tok').value.trim(),c=$('chat').value.trim();if(!t||!c){$('tgS').textContent='Enter token and chat ID';return}
+ $('tgS').textContent='Sending…';try{const r=await tgSend(t,c,'Test from India Equity Screener');$('tgS').textContent=r.ok?'Sent':'Failed: '+(r.description||'error')}catch(e){$('tgS').textContent='Failed: network or blocked'}});
+})();
+</script></body></html>
